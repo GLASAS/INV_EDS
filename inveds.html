@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventario y Cotejo Almacén/Mostradores - EstacionServicio_DB</title>
+  <style>
+    :root { --primary:#0f4c81; --success:#16a34a; --warning:#d97706; --danger:#dc2626; --bg:#f1f5f9; --card:#fff; --border:#cbd5e1; }
+    * { box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
+    body { margin:0; background:var(--bg); color:#1e293b; }
+    header { background:var(--primary); color:#fff; padding:1rem 1.5rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+    nav { background:#fff; border-bottom:1px solid var(--border); display:flex; overflow-x:auto; padding:0 1rem; }
+    nav button { background:none; border:none; padding:1rem 1.2rem; font-weight:600; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; white-space:nowrap; }
+    nav button.active { color:var(--primary); border-bottom-color:var(--primary); }
+    .container { max-width:1300px; margin:1.5rem auto; padding:0 1rem; }
+    .module { display:none; }
+    .module.active { display:block; }
+    .card { background:var(--card); border-radius:8px; padding:1.5rem; box-shadow:0 1px 3px rgba(0,0,0,.1); margin-bottom:1.5rem; }
+    .card h2 { margin-top:0; font-size:1.15rem; color:var(--primary); border-bottom:1px solid #e2e8f0; padding-bottom:.5rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; }
+    label { display:block; font-size:.82rem; font-weight:600; margin-bottom:.3rem; color:#475569; }
+    input, select { width:100%; padding:.58rem; border:1px solid var(--border); border-radius:6px; font-size:.93rem; }
+    input[readonly] { background:#f8fafc; font-weight:600; color:#334155; }
+    .fis-inp { width:78px !important; padding:.38rem !important; text-align:center; font-weight:700; }
+    .btn { padding:.65rem 1.15rem; border:none; border-radius:6px; font-weight:600; cursor:pointer; font-size:.92rem; display:inline-flex; align-items:center; gap:6px; }
+    .btn-primary { background:var(--primary); color:#fff; }
+    .btn-success { background:var(--success); color:#fff; }
+    .btn-warning { background:var(--warning); color:#fff; }
+    .btn-sm { padding:.35rem .65rem; font-size:.82rem; }
+    table { width:100%; border-collapse:collapse; margin-top:1rem; font-size:.86rem; }
+    th, td { padding:.62rem; text-align:left; border-bottom:1px solid #e2e8f0; vertical-align:middle; }
+    th { background:#f8fafc; color:#475569; }
+    .badge { padding:.2rem .55rem; border-radius:12px; font-size:.76rem; font-weight:700; display:inline-block; }
+    .badge-ok { background:#dcfce7; color:#166534; }
+    .badge-err { background:#fee2e2; color:#991b1b; }
+    .badge-pend { background:#e2e8f0; color:#475569; }
+    .status-pill { font-size:.8rem; padding:.3rem .75rem; border-radius:20px; background:rgba(255,255,255,.2); font-weight:600; }
+    .bar-actions { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div><strong>📦 Inventario y Cotejo Almacén / Mostradores — EstacionServicio_DB</strong></div>
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <span id="syncStatus" class="status-pill">Conectando...</span>
+    <button class="btn btn-warning" onclick="cargarDesdeSheet(true)">🔄 Sincronizar Sheets</button>
+    <a href="ventas.html" target="_blank" class="btn btn-success" style="text-decoration:none;">🛒 Abrir Pantalla Vendedor</a>
+  </div>
+</header>
+
+<nav>
+  <button onclick="showModule('crear', this)">➕ 1. Crear Producto</button>
+  <button onclick="showModule('surtir', this)">🔄 2. Surtir Mostradores (Desde Almacén)</button>
+  <button onclick="showModule('ingreso', this)">📥 3. Ingreso Compra a Almacén</button>
+  <button class="active" onclick="showModule('productos', this)">📋 4. Cotejo General (Almacén + Mostradores)</button>
+</nav>
+
+<div class="container">
+
+  <!-- 1. CREAR PRODUCTO -->
+  <section id="mod-crear" class="module">
+    <div class="card">
+      <h2>Crear Nuevo Producto (ID, Código y Código de Barras Automáticos)</h2>
+      <form id="formCrear" onsubmit="crearProducto(event)">
+        <div class="grid">
+          <div><label>ID Automático</label><input type="text" id="cID" readonly></div>
+          <div><label>Código Automático</label><input type="text" id="cCodigo" readonly></div>
+          <div><label>Código de Barras Automático</label><input type="text" id="cBarras" readonly></div>
+          <div><label>Nombre del Producto</label><input type="text" id="cNombre" required oninput="generarCodigosAuto()"></div>
+          <div><label>Categoría</label><input type="text" id="cCategoria" required></div>
+          <div><label>Marca</label><input type="text" id="cMarca" required></div>
+          <div><label>Unidad</label><input type="text" id="cUnidad" value="Unidades" required></div>
+          <div><label>Precio Compra ($)</label><input type="number" id="cCompra" min="0" required></div>
+          <div><label>Precio Venta ($)</label><input type="number" id="cVenta" min="0" required></div>
+          <div><label>Stock Inicial (Entra a Almacén)</label><input type="number" id="cStock" min="0" value="10" required></div>
+          <div><label>Stock Mínimo</label><input type="number" id="cMinimo" min="0" value="3" required></div>
+          <div><label>Proveedor</label><input type="text" id="cProveedor" value="Global Proveedores"></div>
+        </div>
+        <div style="margin-top:1.2rem;">
+          <button type="submit" class="btn btn-primary">💾 Guardar Producto en Inventario y Sheets</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 2. SURTIR MOSTRADORES -->
+  <section id="mod-surtir" class="module">
+    <div class="card">
+      <h2>Surtir Mostradores desde Almacén (Sin Duplicar Stock Total)</h2>
+      <form id="formSurtir" onsubmit="surtirMostrador(event)">
+        <div class="grid">
+          <div><label>Producto</label><select id="sProducto" required onchange="infoSurtir()"></select></div>
+          <div><label>Stock en Almacén</label><input type="text" id="sStockAlmacen" readonly></div>
+          <div><label>Stock Actual en Mostradores</label><input type="text" id="sStockMostrador" readonly></div>
+          <div><label>Cantidad a Pasar al Mostrador</label><input type="number" id="sCantidad" min="1" value="1" required></div>
+          <div>
+            <label>Destino (Mostrador y Nivel)</label>
+            <select id="sDestino" required>
+              <option value="Mostrador 1 - Nivel 1">Mostrador 1 - Nivel 1</option>
+              <option value="Mostrador 1 - Nivel 2">Mostrador 1 - Nivel 2</option>
+              <option value="Mostrador 1 - Nivel 3">Mostrador 1 - Nivel 3</option>
+              <option value="Mostrador 1 - Nivel 4">Mostrador 1 - Nivel 4</option>
+              <option value="Mostrador 2 - Nivel 1">Mostrador 2 - Nivel 1</option>
+              <option value="Mostrador 2 - Nivel 2">Mostrador 2 - Nivel 2</option>
+              <option value="Mostrador 2 - Nivel 3">Mostrador 2 - Nivel 3</option>
+              <option value="Mostrador 2 - Nivel 4">Mostrador 2 - Nivel 4</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-top:1.2rem;">
+          <button type="submit" class="btn btn-primary">🔄 Trasladar a Mostrador</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 3. INGRESO COMPRA A ALMACÉN -->
+  <section id="mod-ingreso" class="module">
+    <div class="card">
+      <h2>Ingreso de Mercancía al Almacén</h2>
+      <form id="formIngreso" onsubmit="ingresarAlmacen(event)">
+        <div class="grid">
+          <div><label>Producto</label><select id="iProducto" required></select></div>
+          <div><label>Cantidad que ingresa al Almacén (+)</label><input type="number" id="iCantidad" min="1" value="1" required></div>
+        </div>
+        <div style="margin-top:1.2rem;">
+          <button type="submit" class="btn btn-success">📥 Registrar Entrada en Almacén</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 4. COTEJO GENERAL DE TODOS LOS PRODUCTOS (ALMACÉN + MOSTRADORES) -->
+  <section id="mod-productos" class="module active">
+    <div class="card">
+      <h2>Cotejo General — Todos los Productos (Almacén y Mostradores)</h2>
+      <div class="bar-actions">
+        <input type="text" id="buscarProd" placeholder="🔍 Buscar por ID, código, barras o nombre..." oninput="renderTablaProductos()" style="max-width:340px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="igualarTodoSistema()">⚡ Igualar Físico = Sistema</button>
+          <button type="button" class="btn btn-success btn-sm" onclick="aplicarCotejoAlSistema()">✅ Ajustar Stock según Físico en Sheets</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Ubicación Detallada</th>
+              <th>Almacén (Sis)</th>
+              <th>Físico Almacén</th>
+              <th>Mostrador (Sis)</th>
+              <th>Físico Mostrador</th>
+              <th>Total (Sis)</th>
+              <th>Resultado Cotejo</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyProductos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  const SHEET_URL = 'TU_WEB_APP_URL'; // Reemplazar por la URL de implementación de Apps Script
+  let productos = [];
+  let fisAlm = {};
+  let fisMost = {};
+
+  function sumaMostradores(p) {
+    return Object.values(p.Mostradores || {}).reduce((a, b) => a + Number(b || 0), 0);
+  }
+
+  function parsearFilaSheet(p) {
+    const stockSheet = Number(p.Stock || 0);
+    const ubicTexto = String(p.Ubicacion || 'Almacén');
+    const obj = {
+      ID: String(p.ID || '').trim(),
+      Codigo: String(p.Codigo || '').trim(),
+      CodigoBarras: String(p.CodigoBarras || '').trim(),
+      Nombre: String(p.Nombre || '').trim(),
+      Categoria: String(p.Categoria || '').trim(),
+      Marca: String(p.Marca || '').trim(),
+      Unidad: String(p.Unidad || 'Unidades').trim(),
+      PrecioCompra: Number(p.PrecioCompra || 0),
+      PrecioVenta: Number(p.PrecioVenta || 0),
+      Stock: stockSheet,
+      StockMinimo: Number(p.StockMinimo || 0),
+      Proveedor: String(p.Proveedor || '').trim(),
+      Almacen: stockSheet,
+      Mostradores: {},
+      Ubicacion: ubicTexto,
+      Estado: String(p.Estado || 'Activo').trim()
+    };
+
+    if (ubicTexto.includes('|')) {
+      let alm = 0;
+      const most = {};
+      ubicTexto.split('|').forEach(seg => {
+        const s = seg.trim();
+        if (s.toLowerCase().startsWith('almacén:') || s.toLowerCase().startsWith('almacen:')) {
+          alm = Number(s.split(':')[1]) || 0;
+        } else if (s.includes(':')) {
+          const idx = s.lastIndexOf(':');
+          const ub = s.slice(0, idx).trim();
+          const ct = Number(s.slice(idx + 1).trim()) || 0;
+          if (ct > 0) most[ub] = ct;
+        }
+      });
+      const sm = Object.values(most).reduce((a, b) => a + b, 0);
+      if (alm + sm === stockSheet) {
+        obj.Almacen = alm;
+        obj.Mostradores = most;
+      } else {
+        obj.Almacen = Math.max(0, stockSheet - sm);
+        obj.Mostradores = most;
+      }
+    }
+    return obj;
+  }
+
+  function recomponerProducto(p) {
+    if (!p.Mostradores || typeof p.Mostradores !== 'object') p.Mostradores = {};
+    Object.keys(p.Mostradores).forEach(k => {
+      if (Number(p.Mostradores[k] || 0) <= 0) delete p.Mostradores[k];
+    });
+    const sm = sumaMostradores(p);
+    p.Almacen = Math.max(0, Number(p.Almacen || 0));
+    p.Stock = p.Almacen + sm;
+
+    const partes = [];
+    if (p.Almacen > 0) partes.push(`Almacén: ${p.Almacen}`);
+    Object.entries(p.Mostradores).forEach(([ub, ct]) => {
+      if (Number(ct) > 0) partes.push(`${ub}: ${ct}`);
+    });
+    p.Ubicacion = partes.length ? partes.join(' | ') : 'Sin existencias';
+    return p;
+  }
+
+  function guardarLocal() {
+    productos = productos.map(recomponerProducto);
+    localStorage.setItem('eds_prod_v3', JSON.stringify(productos));
+  }
+
+  async function cargarDesdeSheet(mostrarAlerta = false) {
+    if (!SHEET_URL || SHEET_URL.includes('TU_WEB_APP_URL')) {
+      document.getElementById('syncStatus').textContent = '⚠️ Falta configurar SHEET_URL';
+      productos = JSON.parse(localStorage.getItem('eds_prod_v3')) || [];
+      renderTodo();
+      return;
+    }
+    document.getElementById('syncStatus').textContent = '🔄 Leyendo Sheets...';
+    try {
+      const res = await fetch(`${SHEET_URL}?t=${Date.now()}`);
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.productos)) {
+        productos = data.productos.map(parsearFilaSheet).map(recomponerProducto);
+        guardarLocal();
+        renderTodo();
+        document.getElementById('syncStatus').textContent = '✅ Sincronizado con Sheets';
+        if (mostrarAlerta) alert('Datos cargados desde Google Sheets.');
+      } else {
+        throw new Error(data.error || 'Respuesta inválida');
+      }
+    } catch (err) {
+      document.getElementById('syncStatus').textContent = '⚠️ Error al leer Sheets';
+      productos = JSON.parse(localStorage.getItem('eds_prod_v3')) || [];
+      renderTodo();
+      if (mostrarAlerta) alert('Error: ' + err.message);
+    }
+  }
+
+  async function enviarSheet(payload) {
+    if (!SHEET_URL || SHEET_URL.includes('TU_WEB_APP_URL')) return { ok: false };
+    document.getElementById('syncStatus').textContent = '⏳ Guardando en Sheets...';
+    try {
+      const res = await fetch(SHEET_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      document.getElementById('syncStatus').textContent = json.ok ? '✅ Guardado en Sheets' : '⚠️ Error al guardar';
+      return json;
+    } catch (err) {
+      document.getElementById('syncStatus').textContent = '⚠️ Error de conexión';
+      return { ok: false };
+    }
+  }
+
+  function generarCodigosAuto() {
+    const maxNum = productos.reduce((max, p) => {
+      const m = String(p.ID).match(/\d+/);
+      return m ? Math.max(max, Number(m[0])) : max;
+    }, 0);
+    document.getElementById('cID').value = 'P' + String(maxNum + 1).padStart(3, '0');
+
+    const nombreRaw = document.getElementById('cNombre').value.trim()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9\s]/g, ' ');
+    const palabras = nombreRaw.split(/\s+/).filter(Boolean);
+    let codigo = '';
+    if (palabras.length > 0) {
+      const tres = palabras[0].slice(0, 3).toUpperCase();
+      const iniciales = palabras.slice(1).map(w => w[0].toUpperCase());
+      codigo = [tres, ...iniciales].join('-');
+    }
+    document.getElementById('cCodigo').value = codigo;
+    document.getElementById('cBarras').value = String(770100000 + maxNum + 1);
+  }
+
+  async function crearProducto(e) {
+    e.preventDefault();
+    generarCodigosAuto();
+    const stockIni = Number(document.getElementById('cStock').value);
+    const nuevo = recomponerProducto({
+      ID: document.getElementById('cID').value,
+      Codigo: document.getElementById('cCodigo').value,
+      CodigoBarras: document.getElementById('cBarras').value,
+      Nombre: document.getElementById('cNombre').value.trim(),
+      Categoria: document.getElementById('cCategoria').value.trim(),
+      Marca: document.getElementById('cMarca').value.trim(),
+      Unidad: document.getElementById('cUnidad').value.trim(),
+      PrecioCompra: Number(document.getElementById('cCompra').value),
+      PrecioVenta: Number(document.getElementById('cVenta').value),
+      Stock: stockIni,
+      StockMinimo: Number(document.getElementById('cMinimo').value),
+      Proveedor: document.getElementById('cProveedor').value.trim(),
+      Almacen: stockIni,
+      Mostradores: {},
+      Estado: 'Activo'
+    });
+    productos.push(nuevo);
+    guardarLocal();
+    renderTodo();
+    await enviarSheet({ accion: 'guardarProducto', producto: nuevo });
+    document.getElementById('formCrear').reset();
+    generarCodigosAuto();
+  }
+
+  function infoSurtir() {
+    const p = productos.find(x => x.ID === document.getElementById('sProducto').value);
+    if (!p) {
+      document.getElementById('sStockAlmacen').value = '';
+      document.getElementById('sStockMostrador').value = '';
+      return;
+    }
+    document.getElementById('sStockAlmacen').value = `${p.Almacen} ${p.Unidad}`;
+    document.getElementById('sStockMostrador').value = `${sumaMostradores(p)} ${p.Unidad} (Total: ${p.Stock})`;
+  }
+
+  async function surtirMostrador(e) {
+    e.preventDefault();
+    const p = productos.find(x => x.ID === document.getElementById('sProducto').value);
+    const cant = Number(document.getElementById('sCantidad').value);
+    const destino = document.getElementById('sDestino').value;
+    if (!p) return;
+    if (cant > p.Almacen) return alert(`Solo hay ${p.Almacen} unidades en Almacén.`);
+    p.Almacen -= cant;
+    p.Mostradores[destino] = Number(p.Mostradores[destino] || 0) + cant;
+    recomponerProducto(p);
+    guardarLocal();
+    renderTodo();
+    await enviarSheet({ accion: 'actualizarProducto', producto: p });
+    alert(`Se pasaron ${cant} und de Almacén a ${destino}.`);
+  }
+
+  async function ingresarAlmacen(e) {
+    e.preventDefault();
+    const p = productos.find(x => x.ID === document.getElementById('iProducto').value);
+    const cant = Number(document.getElementById('iCantidad').value);
+    if (!p) return;
+    p.Almacen += cant;
+    recomponerProducto(p);
+    guardarLocal();
+    renderTodo();
+    await enviarSheet({ accion: 'actualizarProducto', producto: p });
+    document.getElementById('formIngreso').reset();
+    alert(`Ingresaron ${cant} und a Almacén.`);
+  }
+
+  function renderSelects() {
+    const opts = '<option value="">-- Seleccione --</option>' +
+      productos.map(p => `<option value="${p.ID}">${p.ID} - ${p.Codigo} - ${p.Nombre} (Stock: ${p.Stock})</option>`).join('');
+    document.getElementById('sProducto').innerHTML = opts;
+    document.getElementById('iProducto').innerHTML = opts;
+    infoSurtir();
+  }
+
+  function evalCotejoFila(p) {
+    const aSis = Number(p.Almacen || 0);
+    const mSis = sumaMostradores(p);
+    const aVal = document.getElementById('fa-' + p.ID)?.value;
+    const mVal = document.getElementById('fm-' + p.ID)?.value;
+
+    if (aVal !== undefined) {
+      if (aVal === '') delete fisAlm[p.ID];
+      else fisAlm[p.ID] = Number(aVal);
+    }
+    if (mVal !== undefined) {
+      if (mVal === '') delete fisMost[p.ID];
+      else fisMost[p.ID] = Number(mVal);
+    }
+
+    const tieneA = fisAlm[p.ID] !== undefined;
+    const tieneM = fisMost[p.ID] !== undefined;
+    const cell = document.getElementById('res-' + p.ID);
+    if (!cell) return;
+
+    if (!tieneA && !tieneM) {
+      cell.innerHTML = '<span class="badge badge-pend">Pendiente</span>';
+      return;
+    }
+
+    const dA = tieneA ? (fisAlm[p.ID] - aSis) : 0;
+    const dM = tieneM ? (fisMost[p.ID] - mSis) : 0;
+
+    if (dA === 0 && dM === 0) {
+      cell.innerHTML = '<span class="badge badge-ok">Cuadra</span>';
+    } else {
+      const msgs = [];
+      if (dA !== 0) msgs.push(`Alm ${dA > 0 ? '+' + dA : dA}`);
+      if (dM !== 0) msgs.push(`Most ${dM > 0 ? '+' + dM : dM}`);
+      cell.innerHTML = `<span class="badge badge-err">${msgs.join(' / ')}</span>`;
+    }
+  }
+
+  function renderTablaProductos() {
+    const q = (document.getElementById('buscarProd').value || '').toLowerCase();
+    const tbody = document.getElementById('tbodyProductos');
+    tbody.innerHTML = '';
+
+    productos
+      .filter(p => (p.ID + p.Codigo + p.CodigoBarras + p.Nombre + p.Ubicacion).toLowerCase().includes(q))
+      .forEach(p => {
+        const mSis = sumaMostradores(p);
+        const valA = fisAlm[p.ID] !== undefined ? fisAlm[p.ID] : '';
+        const valM = fisMost[p.ID] !== undefined ? fisMost[p.ID] : '';
+
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${p.ID}</strong> — ${p.Nombre}<br><span style="color:#64748b;font-size:.78rem;">Cód: ${p.Codigo} | Barras: ${p.CodigoBarras}</span></td>
+            <td>${p.Ubicacion}</td>
+            <td><strong>${p.Almacen}</strong></td>
+            <td><input type="number" min="0" class="fis-inp" id="fa-${p.ID}" value="${valA}" oninput="evalCotejoFila(productos.find(x=>x.ID==='${p.ID}'))"></td>
+            <td><strong>${mSis}</strong></td>
+            <td><input type="number" min="0" class="fis-inp" id="fm-${p.ID}" value="${valM}" oninput="evalCotejoFila(productos.find(x=>x.ID==='${p.ID}'))"></td>
+            <td><strong>${p.Stock}</strong></td>
+            <td id="res-${p.ID}"><span class="badge badge-pend">Pendiente</span></td>
+          </tr>
+        `;
+        evalCotejoFila(p);
+      });
+  }
+
+  function igualarTodoSistema() {
+    productos.forEach(p => {
+      fisAlm[p.ID] = Number(p.Almacen || 0);
+      fisMost[p.ID] = sumaMostradores(p);
+    });
+    renderTablaProductos();
+  }
+
+  async function aplicarCotejoAlSistema() {
+    let modificados = 0;
+    for (const p of productos) {
+      const tieneA = fisAlm[p.ID] !== undefined;
+      const tieneM = fisMost[p.ID] !== undefined;
+      if (!tieneA && !tieneM) continue;
+
+      if (tieneA) p.Almacen = Number(fisAlm[p.ID]);
+      if (tieneM) {
+        const nuevoTotalMost = Number(fisMost[p.ID]);
+        const actualMost = sumaMostradores(p);
+        if (actualMost > 0) {
+          const factor = nuevoTotalMost / actualMost;
+          let acum = 0;
+          const keys = Object.keys(p.Mostradores || {});
+          keys.forEach((k, idx) => {
+            if (idx === keys.length - 1) p.Mostradores[k] = Math.max(0, nuevoTotalMost - acum);
+            else {
+              const v = Math.max(0, Math.round(Number(p.Mostradores[k]) * factor));
+              p.Mostradores[k] = v;
+              acum += v;
+            }
+          });
+        } else if (nuevoTotalMost > 0) {
+          p.Mostradores = { 'Mostrador 1 - Nivel 1': nuevoTotalMost };
+        } else {
+          p.Mostradores = {};
+        }
+      }
+
+      recomponerProducto(p);
+      modificados++;
+      await enviarSheet({ accion: 'actualizarProducto', producto: p });
+    }
+
+    if (!modificados) return alert('Ingrese al menos un conteo físico para aplicar.');
+    guardarLocal();
+    renderTodo();
+    alert(`Se actualizaron ${modificados} producto(s) con el conteo físico.`);
+  }
+
+  function showModule(name, btn) {
+    document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById('mod-' + name).classList.add('active');
+    btn.classList.add('active');
+  }
+
+  function renderTodo() {
+    generarCodigosAuto();
+    renderSelects();
+    renderTablaProductos();
+  }
+  
+
+  async function aplicarCotejoAlSistema() {
+    let modificados = 0;
+    for (const p of productos) {
+      const tieneA = fisAlm[p.ID] !== undefined;
+      const tieneM = fisMost[p.ID] !== undefined;
+      if (!tieneA && !tieneM) continue;
+
+      if (tieneA) p.Almacen = Number(fisAlm[p.ID]);
+      if (tieneM) {
+        const nuevoTotalMost = Number(fisMost[p.ID]);
+        const actualMost = sumaMostradores(p);
+        if (actualMost > 0) {
+          const factor = nuevoTotalMost / actualMost;
+          let acum = 0;
+          const keys = Object.keys(p.Mostradores || {});
+          keys.forEach((k, idx) => {
+            if (idx === keys.length - 1) p.Mostradores[k] = Math.max(0, nuevoTotalMost - acum);
+            else {
+              const v = Math.max(0, Math.round(Number(p.Mostradores[k]) * factor));
+              p.Mostradores[k] = v;
+              acum += v;
+            }
+          });
+        } else if (nuevoTotalMost > 0) {
+          p.Mostradores = { 'Mostrador 1 - Nivel 1': nuevoTotalMost };
+        } else {
+          p.Mostradores = {};
+        }
+      }
+
+      recomponerProducto(p);
+      modificados++;
+      await enviarSheet({ accion: 'actualizarProducto', producto: p });
+    }
+
+    if (!modificados) return alert('Ingrese al menos un conteo físico para aplicar.');
+
+    // Reiniciar contadores de Físico Almacén y Físico Mostrador al guardar
+    fisAlm = {};
+    fisMost = {};
+
+    guardarLocal();
+    renderTodo();
+    alert(`Se actualizaron ${modificados} producto(s) con el conteo físico y se reiniciaron los contadores.`);
+  }
+
+  cargarDesdeSheet(false);
+</script>
+</body>
+</html>
