@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ventas y Cotejo Mostradores - EDS Orquídeas</title>
+  <style>
+    :root { --primary:#0f4c81; --success:#16a34a; --danger:#dc2626; --warning:#d97706; --bg:#f1f5f9; --card:#fff; --border:#cbd5e1; }
+    * { box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
+    body { margin:0; background:var(--bg); color:#1e293b; }
+    header { background:var(--primary); color:#fff; padding:1rem 1.5rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
+    nav { background:#fff; border-bottom:1px solid var(--border); display:flex; padding:0 1rem; gap:6px; }
+    nav button { background:none; border:none; padding:.95rem 1.2rem; font-weight:700; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; }
+    nav button.active { color:var(--primary); border-bottom-color:var(--primary); }
+    .container { max-width:1120px; margin:1.5rem auto; padding:0 1rem; }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+    .card { background:var(--card); border-radius:8px; padding:1.5rem; box-shadow:0 1px 3px rgba(0,0,0,.1); margin-bottom:1.5rem; }
+    .card h2 { margin-top:0; color:var(--primary); border-bottom:1px solid #e2e8f0; padding-bottom:.5rem; font-size:1.15rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; }
+    label { display:block; font-size:.84rem; font-weight:600; margin-bottom:.3rem; color:#475569; }
+    input, select { width:100%; padding:.6rem; border:1px solid var(--border); border-radius:6px; font-size:.95rem; }
+    input[readonly] { background:#f8fafc; font-weight:700; }
+    .input-fisico { width:95px !important; padding:.42rem .5rem !important; font-weight:700; text-align:center; }
+    .btn { padding:.68rem 1.15rem; border:none; border-radius:6px; font-weight:700; cursor:pointer; font-size:.92rem; display:inline-flex; align-items:center; gap:6px; }
+    .btn-success { background:var(--success); color:#fff; }
+    .btn-primary { background:var(--primary); color:#fff; }
+    .btn-warning { background:var(--warning); color:#fff; }
+    .btn-danger { background:var(--danger); color:#fff; }
+    .btn-sm { padding:.35rem .65rem; font-size:.82rem; }
+    table { width:100%; border-collapse:collapse; margin-top:.8rem; font-size:.88rem; }
+    th, td { padding:.65rem; text-align:left; border-bottom:1px solid #e2e8f0; vertical-align:middle; }
+    th { background:#f8fafc; color:#475569; }
+    .pill { font-size:.8rem; padding:.25rem .7rem; border-radius:20px; background:rgba(255,255,255,.2); }
+    .badge { padding:.22rem .6rem; border-radius:12px; font-size:.78rem; font-weight:700; display:inline-block; }
+    .b-ok { background:#dcfce7; color:#166534; }
+    .b-warn { background:#fef3c7; color:#92400e; }
+    .b-err { background:#fee2e2; color:#991b1b; }
+    .b-pend { background:#e2e8f0; color:#475569; }
+    .toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:.6rem; }
+
+    #ticketModal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.6); justify-content:center; align-items:center; z-index:999; }
+    .ticket-paper { background:#fff; width:300px; padding:15px; font-family:'MS Gothic','Courier New',monospace; font-size:12px; color:#000; }
+    .ticket-paper hr { border:none; border-top:1px dashed #000; margin:8px 0; }
+    .ticket-center { text-align:center; }
+    .ticket-row { display:flex; justify-content:space-between; margin:3px 0; }
+    .ticket-actions { margin-top:12px; display:flex; gap:10px; justify-content:center; }
+
+    @media print {
+      body * { visibility:hidden; }
+      #ticketPrintArea, #ticketPrintArea * { visibility:visible; }
+      #ticketPrintArea { position:fixed; left:0; top:0; width:75mm; }
+      .no-print { display:none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div><strong>🛒 Ventas y Cotejo Mostradores — EDS Orquídeas</strong></div>
+  <div style="display:flex; gap:10px; align-items:center;">
+    <span id="estadoSync" class="pill">Listo</span>
+    <button class="btn btn-primary btn-sm" onclick="cargarProductos(true)">🔄 Actualizar Stock</button>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="cambiarTab('venta', this)">🧾 1. Registrar Venta</button>
+  <button onclick="cambiarTab('cotejo', this)">📋 2. Cotejo Todos los Productos (Mostradores)</button>
+</nav>
+
+<div class="container">
+
+  <!-- 1. VENTAS -->
+  <section id="tab-venta" class="tab-panel active">
+    <div class="card">
+      <h2>Registrar Venta</h2>
+      <form id="formVenta" onsubmit="procesarVenta(event)">
+        <div class="grid">
+          <div>
+            <label>Código de Barras / Código</label>
+            <input type="text" id="buscarBarras" placeholder="Escanee o escriba..." oninput="seleccionarPorBarras()">
+          </div>
+          <div>
+            <label>Producto</label>
+            <select id="selProducto" required onchange="alCambiarProducto()"></select>
+          </div>
+          <div>
+            <label>Disponible en Mostrador</label>
+            <input type="text" id="dispMostrador" readonly>
+          </div>
+          <div>
+            <label>Cantidad</label>
+            <input type="number" id="cantVenta" min="1" value="1" required oninput="calcTotal()">
+          </div>
+          <div>
+            <label>Precio Unitario</label>
+            <input type="text" id="precioUnit" readonly>
+          </div>
+          <div>
+            <label>Total Venta</label>
+            <input type="text" id="totalVenta" readonly style="background:#ecfdf5; color:#166534; font-size:1.08rem;">
+          </div>
+          <div>
+            <label>Medio de Pago</label>
+            <select id="medioPago" required>
+              <option value="Efectivo">Efectivo</option>
+              <option value="Datafono / Tarjeta">Datafono / Tarjeta</option>
+              <option value="Transferencia / QR">Transferencia / QR</option>
+              <option value="Nequi / Daviplata">Nequi / Daviplata</option>
+            </select>
+          </div>
+          <div>
+            <label>Vendedor / Usuario</label>
+            <input type="text" id="usuarioVenta" required placeholder="Nombre vendedor">
+          </div>
+        </div>
+        <div style="margin-top:1.2rem;">
+          <button type="submit" class="btn btn-success">🧾 Registrar Venta y Emitir Tiquete</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Tiquetes Emitidos (Ventas_Tienda)</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Fecha</th>
+              <th>ProductoID</th>
+              <th>Cantidad</th>
+              <th>PrecioUnitario</th>
+              <th>Total</th>
+              <th>MedioPago</th>
+              <th>Usuario</th>
+              <th>Tiquete</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyVentas"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. COTEJO DIRECTO DE TODOS LOS PRODUCTOS EN MOSTRADORES -->
+  <section id="tab-cotejo" class="tab-panel">
+    <div class="card">
+      <h2>Cotejo Directo — Todos los Productos en Mostradores</h2>
+      <div class="toolbar">
+        <input type="text" id="filtroCotejo" placeholder="🔍 Filtrar por ID, código, barras o nombre..." oninput="renderCotejoMostradores()" style="max-width:340px;">
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <input type="text" id="vendedorCotejo" placeholder="Vendedor / Quien coteja" style="width:190px;">
+          <button type="button" class="btn btn-primary btn-sm" onclick="copiarSistemaAFisico()">⚡ Igualar Físico = Sistema</button>
+          <button type="button" class="btn btn-warning btn-sm" onclick="guardarResumenCotejo()">💾 Guardar Cotejo</button>
+        </div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th>Ubicación Mostrador</th>
+              <th>En Mostrador (Sistema)</th>
+              <th>Conteo Físico</th>
+              <th>Diferencia</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyCotejo"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Historial de Cotejos Guardados</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Vendedor</th>
+              <th>Productos Cotejados</th>
+              <th>Cuadran</th>
+              <th>Con Diferencia</th>
+              <th>Detalle</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyHistorialCotejos"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- MODAL TIQUETE -->
+<div id="ticketModal">
+  <div>
+    <div id="ticketPrintArea" class="ticket-paper">
+      <div class="ticket-center">
+        <strong>EDS ORQUÍDEAS S.A.S.</strong><br>
+        TIENDA DE CONVENIENCIA<br>
+        Bogotá, Colombia
+      </div>
+      <hr>
+      <div class="ticket-row"><span>TIQUETE:</span><strong id="tId"></strong></div>
+      <div class="ticket-row"><span>FECHA:</span><span id="tFecha"></span></div>
+      <div class="ticket-row"><span>VENDEDOR:</span><span id="tUsuario"></span></div>
+      <hr>
+      <div><strong id="tProd"></strong></div>
+      <div class="ticket-row"><span id="tCantUnit"></span><strong id="tTotal"></strong></div>
+      <hr>
+      <div class="ticket-row"><span>MEDIO PAGO:</span><span id="tPago"></span></div>
+      <hr>
+      <div class="ticket-center">Tiquete válido para legalización de venta.</div>
+    </div>
+    <div class="ticket-actions no-print">
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir</button>
+      <button class="btn btn-danger" onclick="document.getElementById('ticketModal').style.display='none'">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbylW08MNntfXOmwWhrbIesL0-cUbxaYbYIu6yYiMctr8kGKeVFAv9lcqDlQl4l5nh-b/exec'; // Reemplazar por la URL de implementación de Apps Script
+  let productos = [];
+  let ventas = JSON.parse(localStorage.getItem('eds_ventas_v3')) || [];
+  let historialCotejos = JSON.parse(localStorage.getItem('eds_cotejos_most_v1')) || [];
+  let conteosFisicos = {}; // { [ID]: numero }
+
+  function cambiarTab(tab, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    btn.classList.add('active');
+    if (tab === 'cotejo') renderCotejoMostradores();
+  }
+
+  function totalMostradores(p) {
+    return Object.values(p.Mostradores || {}).reduce((a, b) => a + Number(b || 0), 0);
+  }
+
+  function detalleMostradoresTexto(p) {
+    const entries = Object.entries(p.Mostradores || {}).filter(([, c]) => Number(c) > 0);
+    if (!entries.length) return 'Sin unidades en mostrador';
+    return entries.map(([ub, c]) => `${ub}: ${c} und`).join(' | ');
+  }
+
+  function construirUbicacion(p) {
+    const partes = [];
+    if (Number(p.Almacen || 0) > 0) partes.push(`Almacén: ${p.Almacen}`);
+    Object.entries(p.Mostradores || {}).forEach(([ub, c]) => {
+      if (Number(c) > 0) partes.push(`${ub}: ${c}`);
+    });
+    return partes.join(' | ') || 'Sin existencias';
+  }
+
+  function mapearProducto(p) {
+    const stock = Number(p.Stock || 0);
+    const ubic = String(p.Ubicacion || '');
+    const obj = {
+      ID: String(p.ID || '').trim(),
+      Codigo: String(p.Codigo || '').trim(),
+      CodigoBarras: String(p.CodigoBarras || '').trim(),
+      Nombre: String(p.Nombre || '').trim(),
+      PrecioVenta: Number(p.PrecioVenta || 0),
+      Stock: stock,
+      Almacen: stock,
+      Mostradores: {},
+      Ubicacion: ubic
+    };
+
+    if (ubic.includes('|')) {
+      let alm = 0;
+      const most = {};
+      ubic.split('|').forEach(seg => {
+        const s = seg.trim();
+        if (s.toLowerCase().startsWith('almacén:') || s.toLowerCase().startsWith('almacen:')) {
+          alm = Number(s.split(':')[1]) || 0;
+        } else if (s.includes(':')) {
+          const i = s.lastIndexOf(':');
+          const ub = s.slice(0, i).trim();
+          const ct = Number(s.slice(i + 1).trim()) || 0;
+          if (ct > 0) most[ub] = ct;
+        }
+      });
+      obj.Almacen = alm;
+      obj.Mostradores = most;
+    }
+    return obj;
+  }
+
+  async function cargarProductos(mostrarAviso = false) {
+    if (!SHEET_URL || SHEET_URL.includes('TU_WEB_APP_URL')) {
+      productos = JSON.parse(localStorage.getItem('eds_prod_v3')) || [];
+      poblarSelectVenta();
+      renderCotejoMostradores();
+      return;
+    }
+    document.getElementById('estadoSync').textContent = '🔄 Actualizando...';
+    try {
+      const res = await fetch(`${SHEET_URL}?t=${Date.now()}`);
+      const data = await res.json();
+      if (data.ok && Array.isArray(data.productos)) {
+        productos = data.productos.map(mapearProducto);
+        localStorage.setItem('eds_prod_v3', JSON.stringify(productos));
+        document.getElementById('estadoSync').textContent = '✅ Stock al día';
+        if (mostrarAviso) alert('Stock actualizado desde Google Sheets.');
+      } else {
+        document.getElementById('estadoSync').textContent = '⚠️ Error al leer';
+      }
+    } catch (e) {
+      productos = JSON.parse(localStorage.getItem('eds_prod_v3')) || [];
+      document.getElementById('estadoSync').textContent = '⚠️ Sin conexión';
+    }
+    poblarSelectVenta();
+    renderCotejoMostradores();
+  }
+
+  // --- VENTAS ---
+  function poblarSelectVenta() {
+    const sel = document.getElementById('selProducto');
+    sel.innerHTML = '<option value="">-- Seleccione producto --</option>' +
+      productos.map(p => `<option value="${p.ID}">${p.ID} | ${p.Nombre} (Mostrador: ${totalMostradores(p)})</option>`).join('');
+    alCambiarProducto();
+  }
+
+  function seleccionarPorBarras() {
+    const code = document.getElementById('buscarBarras').value.trim();
+    if (!code) return;
+    const p = productos.find(x => String(x.CodigoBarras) === code || String(x.Codigo).toUpperCase() === code.toUpperCase());
+    if (p) {
+      document.getElementById('selProducto').value = p.ID;
+      alCambiarProducto();
+    }
+  }
+
+  function getProd() {
+    return productos.find(x => x.ID === document.getElementById('selProducto').value);
+  }
+
+  function alCambiarProducto() {
+    const p = getProd();
+    if (!p) {
+      document.getElementById('dispMostrador').value = '';
+      document.getElementById('precioUnit').value = '';
+      document.getElementById('totalVenta').value = '';
+      return;
+    }
+    document.getElementById('dispMostrador').value = `${totalMostradores(p)} und`;
+    document.getElementById('precioUnit').value = `$ ${Number(p.PrecioVenta).toLocaleString('es-CO')}`;
+    calcTotal();
+  }
+
+  function calcTotal() {
+    const p = getProd();
+    const cant = Number(document.getElementById('cantVenta').value) || 0;
+    if (!p) return;
+    document.getElementById('totalVenta').value = `$ ${(Number(p.PrecioVenta) * cant).toLocaleString('es-CO')}`;
+  }
+
+  async function procesarVenta(e) {
+    e.preventDefault();
+    const p = getProd();
+    const cant = Number(document.getElementById('cantVenta').value);
+    const medioPago = document.getElementById('medioPago').value;
+    const usuario = document.getElementById('usuarioVenta').value.trim();
+
+    if (!p) return alert('Seleccione un producto.');
+    const dispM = totalMostradores(p);
+    if (cant > dispM) {
+      return alert(`Solo hay ${dispM} unidades disponibles en mostradores. Pida surtir desde Almacén.`);
+    }
+
+    let rest = cant;
+    Object.keys(p.Mostradores || {}).forEach(ub => {
+      if (rest <= 0) return;
+      const act = Number(p.Mostradores[ub] || 0);
+      if (act > 0) {
+        const tomar = Math.min(act, rest);
+        p.Mostradores[ub] = act - tomar;
+        rest -= tomar;
+      }
+    });
+
+    p.Stock = Number(p.Almacen || 0) + totalMostradores(p);
+    p.Ubicacion = construirUbicacion(p);
+
+    const total = Number(p.PrecioVenta) * cant;
+    const idTiquete = 'TKT-' + String(ventas.length + 1).padStart(4, '0');
+    const fecha = new Date().toLocaleString('es-CO');
+
+    const ventaObj = {
+      ID: idTiquete,
+      Fecha: fecha,
+      ProductoID: p.ID,
+      ProductoNombre: p.Nombre,
+      Cantidad: cant,
+      PrecioUnitario: Number(p.PrecioVenta),
+      Total: total,
+      MedioPago: medioPago,
+      Usuario: usuario
+    };
+
+    ventas.unshift(ventaObj);
+    localStorage.setItem('eds_prod_v3', JSON.stringify(productos));
+    localStorage.setItem('eds_ventas_v3', JSON.stringify(ventas));
+
+    if (SHEET_URL && !SHEET_URL.includes('TU_WEB_APP_URL')) {
+      document.getElementById('estadoSync').textContent = '⏳ Guardando venta...';
+      try {
+        const res = await fetch(SHEET_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            accion: 'registrarVenta',
+            venta: ventaObj,
+            productoActualizado: p
+          })
+        });
+        const out = await res.json();
+        document.getElementById('estadoSync').textContent = out.ok ? '✅ Venta en Sheets' : '⚠️ Error en Sheets';
+      } catch (err) {
+        document.getElementById('estadoSync').textContent = '⚠️ Guardado local';
+      }
+    }
+
+    renderVentas();
+    poblarSelectVenta();
+    renderCotejoMostradores();
+    document.getElementById('buscarBarras').value = '';
+    document.getElementById('cantVenta').value = 1;
+    abrirTicket(ventaObj);
+  }
+
+  function abrirTicket(v) {
+    document.getElementById('tId').textContent = v.ID;
+    document.getElementById('tFecha').textContent = v.Fecha;
+    document.getElementById('tUsuario').textContent = v.Usuario;
+    document.getElementById('tProd').textContent = `${v.ProductoID} - ${v.ProductoNombre || ''}`;
+    document.getElementById('tCantUnit').textContent = `${v.Cantidad} x $${Number(v.PrecioUnitario).toLocaleString('es-CO')}`;
+    document.getElementById('tTotal').textContent = `$${Number(v.Total).toLocaleString('es-CO')}`;
+    document.getElementById('tPago').textContent = v.MedioPago;
+    document.getElementById('ticketModal').style.display = 'flex';
+  }
+
+  function renderVentas() {
+    const tbody = document.getElementById('tbodyVentas');
+    tbody.innerHTML = '';
+    ventas.forEach((v, i) => {
+      tbody.innerHTML += `
+        <tr>
+          <td><strong>${v.ID}</strong></td>
+          <td>${v.Fecha}</td>
+          <td>${v.ProductoID}</td>
+          <td>${v.Cantidad}</td>
+          <td>$${Number(v.PrecioUnitario).toLocaleString('es-CO')}</td>
+          <td><strong>$${Number(v.Total).toLocaleString('es-CO')}</strong></td>
+          <td>${v.MedioPago}</td>
+          <td>${v.Usuario}</td>
+          <td><button class="btn btn-primary btn-sm" onclick="abrirTicket(ventas[${i}])">🖨️</button></td>
+        </tr>
+      `;
+    });
+  }
+
+  // --- COTEJO DE TODOS LOS PRODUCTOS EN MOSTRADORES ---
+  function actualizarFilaCotejo(id, sistema) {
+    const input = document.getElementById('fis-' + id);
+    const diffCell = document.getElementById('diff-' + id);
+    const estCell = document.getElementById('est-' + id);
+    const raw = input.value;
+
+    if (raw === '') {
+      delete conteosFisicos[id];
+      diffCell.textContent = '-';
+      estCell.innerHTML = '<span class="badge b-pend">Pendiente</span>';
+      return;
+    }
+
+    const fisico = Number(raw);
+    conteosFisicos[id] = fisico;
+    const diff = fisico - Number(sistema);
+    diffCell.textContent = diff > 0 ? `+${diff}` : String(diff);
+
+    if (diff === 0) {
+      estCell.innerHTML = '<span class="badge b-ok">Cuadra</span>';
+    } else if (diff > 0) {
+      estCell.innerHTML = `<span class="badge b-warn">Sobrante (+${diff})</span>`;
+    } else {
+      estCell.innerHTML = `<span class="badge b-err">Faltante (${diff})</span>`;
+    }
+  }
+
+  function renderCotejoMostradores() {
+    const q = (document.getElementById('filtroCotejo').value || '').toLowerCase();
+    const tbody = document.getElementById('tbodyCotejo');
+    tbody.innerHTML = '';
+
+    productos
+      .filter(p => (p.ID + p.Codigo + p.CodigoBarras + p.Nombre).toLowerCase().includes(q))
+      .forEach(p => {
+        const cantMost = totalMostradores(p);
+        const guardado = conteosFisicos[p.ID];
+        const valInput = guardado !== undefined ? guardado : '';
+
+        let diffTxt = '-';
+        let badgeHtml = '<span class="badge b-pend">Pendiente</span>';
+        if (guardado !== undefined) {
+          const diff = Number(guardado) - cantMost;
+          diffTxt = diff > 0 ? `+${diff}` : String(diff);
+          if (diff === 0) badgeHtml = '<span class="badge b-ok">Cuadra</span>';
+          else if (diff > 0) badgeHtml = `<span class="badge b-warn">Sobrante (+${diff})</span>`;
+          else badgeHtml = `<span class="badge b-err">Faltante (${diff})</span>`;
+        }
+
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${p.ID}</strong> — ${p.Nombre} <span style="color:#64748b;font-size:.8rem;">(${p.Codigo})</span></td>
+            <td>${detalleMostradoresTexto(p)}</td>
+            <td><strong>${cantMost} und</strong></td>
+            <td>
+              <input type="number" min="0" class="input-fisico" id="fis-${p.ID}" value="${valInput}"
+                placeholder="0" oninput="actualizarFilaCotejo('${p.ID}', ${cantMost})">
+            </td>
+            <td id="diff-${p.ID}"><strong>${diffTxt}</strong></td>
+            <td id="est-${p.ID}">${badgeHtml}</td>
+          </tr>
+        `;
+      });
+  }
+
+  function copiarSistemaAFisico() {
+    productos.forEach(p => {
+      conteosFisicos[p.ID] = totalMostradores(p);
+    });
+    renderCotejoMostradores();
+  }
+
+  function guardarResumenCotejo() {
+    const vendedor = document.getElementById('vendedorCotejo').value.trim();
+    if (!vendedor) return alert('Ingrese el nombre del vendedor que realiza el cotejo.');
+
+    const cotejados = productos.filter(p => conteosFisicos[p.ID] !== undefined);
+    if (!cotejados.length) return alert('Ingrese al menos un conteo físico antes de guardar.');
+
+    let cuadran = 0;
+    let diferencias = 0;
+    const detalles = [];
+
+    cotejados.forEach(p => {
+      const sis = totalMostradores(p);
+      const fis = Number(conteosFisicos[p.ID]);
+      const diff = fis - sis;
+      if (diff === 0) cuadran++;
+      else {
+        diferencias++;
+        detalles.push(`${p.ID}: sis ${sis} / fís ${fis} (${diff > 0 ? '+' + diff : diff})`);
+      }
+    });
+
+    historialCotejos.unshift({
+      Fecha: new Date().toLocaleString('es-CO'),
+      Vendedor: vendedor,
+      Total: cotejados.length,
+      Cuadran: cuadran,
+      Diferencias: diferencias,
+      Detalle: detalles.length ? detalles.join(' | ') : 'Todo cuadra sin diferencias'
+    });
+
+    localStorage.setItem('eds_cotejos_most_v1', JSON.stringify(historialCotejos));
+    renderHistorialCotejos();
+    alert(`Cotejo guardado: ${cuadran} cuadran, ${diferencias} con diferencia.`);
+  }
+
+  function renderHistorialCotejos() {
+    const tbody = document.getElementById('tbodyHistorialCotejos');
+    tbody.innerHTML = '';
+    historialCotejos.forEach(h => {
+      const cls = h.Diferencias === 0 ? 'b-ok' : 'b-err';
+      tbody.innerHTML += `
+        <tr>
+          <td>${h.Fecha}</td>
+          <td><strong>${h.Vendedor}</strong></td>
+          <td>${h.Total}</td>
+          <td>${h.Cuadran}</td>
+          <td><span class="badge ${cls}">${h.Diferencias}</span></td>
+          <td>${h.Detalle}</td>
+        </tr>
+      `;
+    });
+  }
+
+   function guardarResumenCotejo() {
+    const vendedor = document.getElementById('vendedorCotejo').value.trim();
+    if (!vendedor) return alert('Ingrese el nombre del vendedor que realiza el cotejo.');
+
+    const cotejados = productos.filter(p => conteosFisicos[p.ID] !== undefined);
+    if (!cotejados.length) return alert('Ingrese al menos un conteo físico antes de guardar.');
+
+    let cuadran = 0;
+    let diferencias = 0;
+    const detalles = [];
+
+    cotejados.forEach(p => {
+      const sis = totalMostradores(p);
+      const fis = Number(conteosFisicos[p.ID]);
+      const diff = fis - sis;
+      if (diff === 0) cuadran++;
+      else {
+        diferencias++;
+        detalles.push(`${p.ID}: sis ${sis} / fís ${fis} (${diff > 0 ? '+' + diff : diff})`);
+      }
+    });
+
+    historialCotejos.unshift({
+      Fecha: new Date().toLocaleString('es-CO'),
+      Vendedor: vendedor,
+      Total: cotejados.length,
+      Cuadran: cuadran,
+      Diferencias: diferencias,
+      Detalle: detalles.length ? detalles.join(' | ') : 'Todo cuadra sin diferencias'
+    });
+
+    localStorage.setItem('eds_cotejos_most_v1', JSON.stringify(historialCotejos));
+    renderHistorialCotejos();
+
+    // Reiniciar contadores de cotejo al guardar
+    conteosFisicos = {};
+    document.getElementById('vendedorCotejo').value = '';
+    renderCotejoMostradores();
+
+    alert(`Cotejo guardado y contadores reiniciados: ${cuadran} cuadran, ${diferencias} con diferencia.`);
+  }
+
+  cargarProductos(false);
+  renderVentas();
+  renderHistorialCotejos();
+</script>
+</body>
+</html>
