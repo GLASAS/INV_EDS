@@ -58,7 +58,7 @@
 
 <header>
   <div><strong>🛒 Ventas y Cotejo Mostradores — EDS Orquídeas</strong></div>
-  <div style="display:flex; gap:10px; align-items:center;">
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
     <span id="estadoSync" class="pill">Listo</span>
     <button type="button" class="btn btn-primary btn-sm" onclick="cargarProductos(true)">🔄 Actualizar Stock</button>
   </div>
@@ -83,6 +83,7 @@
           </div>
           <div>
             <label>Producto</label>
+            <input type="text" id="buscarProductoVenta" placeholder="🔍 Filtrar por nombre..." oninput="poblarSelectVenta()" style="margin-bottom:.4rem;">
             <select id="selProducto" required onchange="alCambiarProducto()"></select>
           </div>
           <div>
@@ -322,8 +323,23 @@
 
   function poblarSelectVenta() {
     const sel = document.getElementById('selProducto');
+    const q = (document.getElementById('buscarProductoVenta')?.value || '').trim().toLowerCase();
+    const prev = sel.value;
+
+    const filtrados = productos.filter(p =>
+      (p.ID + ' ' + p.Codigo + ' ' + p.CodigoBarras + ' ' + p.Nombre)
+        .toLowerCase()
+        .includes(q)
+    );
+
     sel.innerHTML = '<option value="">-- Seleccione producto --</option>' +
-      productos.map(p => `<option value="${p.ID}">${p.ID} | ${p.Nombre} (Mostrador: ${totalMostradores(p)})</option>`).join('');
+      filtrados.map(p => `<option value="${p.ID}">${p.Nombre}</option>`).join('');
+
+    if (filtrados.some(p => p.ID === prev)) {
+      sel.value = prev;
+    } else {
+      sel.value = '';
+    }
     alCambiarProducto();
   }
 
@@ -428,6 +444,8 @@
     }
 
     renderVentas();
+    const busqV = document.getElementById('buscarProductoVenta');
+    if (busqV) busqV.value = '';
     poblarSelectVenta();
     renderCotejoMostradores();
     document.getElementById('buscarBarras').value = '';
@@ -603,3 +621,4 @@
 </script>
 </body>
 </html>
+```[cite: 23, 27]
