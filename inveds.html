@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>V1300 Inventario EstacionServicio_DB</title>
+  <title>V1331Inventario EstacionServicio_DB</title>
   <style>
     :root { --primary:#0f4c81; --success:#16a34a; --warning:#d97706; --danger:#dc2626; --bg:#f1f5f9; --card:#fff; --border:#cbd5e1; }
     * { box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
@@ -126,7 +126,11 @@
       <h2>Ingreso de Mercancía al Almacén</h2>
       <form id="formIngreso" onsubmit="ingresarAlmacen(event)">
         <div class="grid">
-          <div><label>Producto</label><select id="iProducto" required></select></div>
+          <div>
+            <label>Buscar y Seleccionar Producto</label>
+            <input type="text" id="buscarIngreso" placeholder="🔍 Escriba nombre, código o barras..." oninput="filtrarSelectIngreso()" style="margin-bottom:.4rem;">
+            <select id="iProducto" required></select>
+          </div>
           <div><label>Cantidad que ingresa al Almacén (+)</label><input type="number" id="iCantidad" min="1" value="1" required></div>
         </div>
         <div style="margin-top:1.2rem;">
@@ -402,6 +406,9 @@
     renderTodo();
     await enviarSheet({ accion: 'actualizarProducto', producto: p });
     document.getElementById('formIngreso').reset();
+    const inpBusq = document.getElementById('buscarIngreso');
+    if (inpBusq) inpBusq.value = '';
+    filtrarSelectIngreso();
     alert(`Ingresaron ${cant} und a Almacén.`);
   }
 
@@ -427,11 +434,30 @@
     infoSurtir();
   }
 
+  function filtrarSelectIngreso() {
+    const q = (document.getElementById('buscarIngreso')?.value || '').trim().toLowerCase();
+    const sel = document.getElementById('iProducto');
+    const prev = sel.value;
+
+    const filtrados = productos.filter(p =>
+      (p.ID + ' ' + p.Codigo + ' ' + p.CodigoBarras + ' ' + p.Nombre)
+        .toLowerCase()
+        .includes(q)
+    );
+
+    sel.innerHTML = '<option value="">-- Seleccione --</option>' +
+      filtrados.map(p => `<option value="${p.ID}">${p.Nombre}</option>`).join('');
+
+    if (filtrados.some(p => p.ID === prev)) {
+      sel.value = prev;
+    } else {
+      sel.value = '';
+    }
+  }
+
   function renderSelects() {
     filtrarSelectSurtir();
-    const opts = '<option value="">-- Seleccione --</option>' +
-      productos.map(p => `<option value="${p.ID}">${p.ID} - ${p.Codigo} - ${p.Nombre} (Stock: ${p.Stock})</option>`).join('');
-    document.getElementById('iProducto').innerHTML = opts;
+    filtrarSelectIngreso();
     infoSurtir();
   }
 
@@ -602,3 +628,4 @@
 </script>
 </body>
 </html>
+```[cite: 20, 26]
