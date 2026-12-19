@@ -56,18 +56,17 @@
 </head>
 <body>
 
-  
 <header>
   <div><strong>🛒 Ventas y Cotejo Mostradores — EDS Orquídeas</strong></div>
   <div style="display:flex; gap:10px; align-items:center;">
     <span id="estadoSync" class="pill">Listo</span>
-    <button class="btn btn-primary btn-sm" onclick="cargarProductos(true)">🔄 Actualizar Stock</button>
+    <button type="button" class="btn btn-primary btn-sm" onclick="cargarProductos(true)">🔄 Actualizar Stock</button>
   </div>
 </header>
 
 <nav>
-  <button class="active" onclick="cambiarTab('venta', this)">🧾 1. Registrar Venta</button>
-  <button onclick="cambiarTab('cotejo', this)">📋 2. Cotejo Todos los Productos (Mostradores)</button>
+  <button type="button" class="active" onclick="cambiarTab('venta', this)">🧾 1. Registrar Venta</button>
+  <button type="button" onclick="cambiarTab('cotejo', this)">📋 2. Cotejo Todos los Productos (Mostradores)</button>
 </nav>
 
 <div class="container">
@@ -219,18 +218,18 @@
       <div class="ticket-center">Tiquete válido para legalización de venta.</div>
     </div>
     <div class="ticket-actions no-print">
-      <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimir</button>
-      <button class="btn btn-danger" onclick="document.getElementById('ticketModal').style.display='none'">Cerrar</button>
+      <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Imprimir</button>
+      <button type="button" class="btn btn-danger" onclick="document.getElementById('ticketModal').style.display='none'">Cerrar</button>
     </div>
   </div>
 </div>
 
 <script>
-  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbylW08MNntfXOmwWhrbIesL0-cUbxaYbYIu6yYiMctr8kGKeVFAv9lcqDlQl4l5nh-b/exec'; // Reemplazar por la URL de implementación de Apps Script
+  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbylW08MNntfXOmwWhrbIesL0-cUbxaYbYIu6yYiMctr8kGKeVFAv9lcqDlQl4l5nh-b/exec';
   let productos = [];
   let ventas = JSON.parse(localStorage.getItem('eds_ventas_v3')) || [];
   let historialCotejos = JSON.parse(localStorage.getItem('eds_cotejos_most_v1')) || [];
-  let conteosFisicos = {}; // { [ID]: numero }
+  let conteosFisicos = {};
 
   function cambiarTab(tab, btn) {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -321,7 +320,6 @@
     renderCotejoMostradores();
   }
 
-  // --- VENTAS ---
   function poblarSelectVenta() {
     const sel = document.getElementById('selProducto');
     sel.innerHTML = '<option value="">-- Seleccione producto --</option>' +
@@ -413,8 +411,9 @@
     if (SHEET_URL && !SHEET_URL.includes('TU_WEB_APP_URL')) {
       document.getElementById('estadoSync').textContent = '⏳ Guardando venta...';
       try {
-        const res = await fetch(SHEET_URL, {
+        await fetch(SHEET_URL, {
           method: 'POST',
+          mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             accion: 'registrarVenta',
@@ -422,8 +421,7 @@
             productoActualizado: p
           })
         });
-        const out = await res.json();
-        document.getElementById('estadoSync').textContent = out.ok ? '✅ Venta en Sheets' : '⚠️ Error en Sheets';
+        document.getElementById('estadoSync').textContent = '✅ Venta enviada a Sheets';
       } catch (err) {
         document.getElementById('estadoSync').textContent = '⚠️ Guardado local';
       }
@@ -462,13 +460,12 @@
           <td><strong>$${Number(v.Total).toLocaleString('es-CO')}</strong></td>
           <td>${v.MedioPago}</td>
           <td>${v.Usuario}</td>
-          <td><button class="btn btn-primary btn-sm" onclick="abrirTicket(ventas[${i}])">🖨️</button></td>
+          <td><button type="button" class="btn btn-primary btn-sm" onclick="abrirTicket(ventas[${i}])">🖨️</button></td>
         </tr>
       `;
     });
   }
 
-  // --- COTEJO DE TODOS LOS PRODUCTOS EN MOSTRADORES ---
   function actualizarFilaCotejo(id, sistema) {
     const input = document.getElementById('fis-' + id);
     const diffCell = document.getElementById('diff-' + id);
@@ -574,7 +571,12 @@
 
     localStorage.setItem('eds_cotejos_most_v1', JSON.stringify(historialCotejos));
     renderHistorialCotejos();
-    alert(`Cotejo guardado: ${cuadran} cuadran, ${diferencias} con diferencia.`);
+
+    conteosFisicos = {};
+    document.getElementById('vendedorCotejo').value = '';
+    renderCotejoMostradores();
+
+    alert(`Cotejo guardado y contadores reiniciados: ${cuadran} cuadran, ${diferencias} con diferencia.`);
   }
 
   function renderHistorialCotejos() {
@@ -593,48 +595,6 @@
         </tr>
       `;
     });
-  }
-
-   function guardarResumenCotejo() {
-    const vendedor = document.getElementById('vendedorCotejo').value.trim();
-    if (!vendedor) return alert('Ingrese el nombre del vendedor que realiza el cotejo.');
-
-    const cotejados = productos.filter(p => conteosFisicos[p.ID] !== undefined);
-    if (!cotejados.length) return alert('Ingrese al menos un conteo físico antes de guardar.');
-
-    let cuadran = 0;
-    let diferencias = 0;
-    const detalles = [];
-
-    cotejados.forEach(p => {
-      const sis = totalMostradores(p);
-      const fis = Number(conteosFisicos[p.ID]);
-      const diff = fis - sis;
-      if (diff === 0) cuadran++;
-      else {
-        diferencias++;
-        detalles.push(`${p.ID}: sis ${sis} / fís ${fis} (${diff > 0 ? '+' + diff : diff})`);
-      }
-    });
-
-    historialCotejos.unshift({
-      Fecha: new Date().toLocaleString('es-CO'),
-      Vendedor: vendedor,
-      Total: cotejados.length,
-      Cuadran: cuadran,
-      Diferencias: diferencias,
-      Detalle: detalles.length ? detalles.join(' | ') : 'Todo cuadra sin diferencias'
-    });
-
-    localStorage.setItem('eds_cotejos_most_v1', JSON.stringify(historialCotejos));
-    renderHistorialCotejos();
-
-    // Reiniciar contadores de cotejo al guardar
-    conteosFisicos = {};
-    document.getElementById('vendedorCotejo').value = '';
-    renderCotejoMostradores();
-
-    alert(`Cotejo guardado y contadores reiniciados: ${cuadran} cuadran, ${diferencias} con diferencia.`);
   }
 
   cargarProductos(false);
