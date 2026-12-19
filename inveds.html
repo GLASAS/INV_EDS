@@ -45,7 +45,7 @@
   <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
     <span id="syncStatus" class="status-pill">Conectando...</span>
     <button type="button" class="btn btn-warning" onclick="cargarDesdeSheet(true)">🔄 Sincronizar Sheets</button>
-    <a href="indexinv.html" class="btn btn-success" style="text-decoration:none;">🛒 Abrir Pantalla Vendedor</a>
+    <a href="indexinv_2.html" class="btn btn-success" style="text-decoration:none;">🛒 Abrir Pantalla Vendedor</a>
   </div>
 </header>
 
@@ -58,6 +58,7 @@
 
 <div class="container">
 
+  <!-- 1. CREAR PRODUCTO -->
   <section id="mod-crear" class="module">
     <div class="card">
       <h2>Crear Nuevo Producto (ID, Código y Código de Barras Automáticos)</h2>
@@ -83,6 +84,7 @@
     </div>
   </section>
 
+  <!-- 2. SURTIR MOSTRADORES -->
   <section id="mod-surtir" class="module">
     <div class="card">
       <h2>Surtir Mostradores desde Almacén (Sin Duplicar Stock Total)</h2>
@@ -114,6 +116,7 @@
     </div>
   </section>
 
+  <!-- 3. INGRESO COMPRA A ALMACÉN -->
   <section id="mod-ingreso" class="module">
     <div class="card">
       <h2>Ingreso de Mercancía al Almacén</h2>
@@ -129,6 +132,7 @@
     </div>
   </section>
 
+  <!-- 4. COTEJO GENERAL DE TODOS LOS PRODUCTOS (ALMACÉN + MOSTRADORES) -->
   <section id="mod-productos" class="module active">
     <div class="card">
       <h2>Cotejo General — Todos los Productos (Almacén y Mostradores)</h2>
@@ -569,42 +573,3 @@
 </script>
 </body>
 </html>
-```[cite: 20]
-
----
-
-## Archivo 2: `indexinv.html`
-
-```html
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ventas Mostrador Orquídeas</title>
-  <style>
-    :root { --primary:#0f4c81; --success:#16a34a; --danger:#dc2626; --warning:#d97706; --bg:#f1f5f9; --card:#fff; --border:#cbd5e1; }
-    * { box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
-    body { margin:0; background:var(--bg); color:#1e293b; }
-    header { background:var(--primary); color:#fff; padding:1rem 1.5rem; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; }
-    nav { background:#fff; border-bottom:1px solid var(--border); display:flex; padding:0 1rem; gap:6px; }
-    nav button { background:none; border:none; padding:.95rem 1.2rem; font-weight:700; color:#64748b; cursor:pointer; border-bottom:3px solid transparent; }
-    nav button.active { color:var(--primary); border-bottom-color:var(--primary); }
-    .container { max-width:1120px; margin:1.5rem auto; padding:0 1rem; }
-    .tab-panel { display:none; }
-    .tab-panel.active { display:block; }
-    .card { background:var(--card); border-radius:8px; padding:1.5rem; box-shadow:0 1px 3px rgba(0,0,0,.1); margin-bottom:1.5rem; }
-    .card h2 { margin-top:0; color:var(--primary); border-bottom:1px solid #e2e8f0; padding-bottom:.5rem; font-size:1.15rem; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; }
-    label { display:block; font-size:.84rem; font-weight:600; margin-bottom:.3rem; color:#475569; }
-    input, select { width:100%; padding:.6rem; border:1px solid var(--border); border-radius:6px; font-size:.95rem; }
-    input[readonly] { background:#f8fafc; font-weight:700; }
-    .input-fisico { width:95px !important; padding:.42rem .5rem !important; font-weight:700; text-align:center; }
-    .btn { padding:.68rem 1.15rem; border:none; border-radius:6px; font-weight:700; cursor:pointer; font-size:.92rem; display:inline-flex; align-items:center; gap:6px; }
-    .btn-success { background:var(--success); color:#fff; }
-    .btn-primary { background:var(--primary); color:#fff; }
-    .btn-warning { background:var(--warning); color:#fff; }
-    .btn-danger { background:var(--danger); color:#fff; }
-    .btn-sm { padding:.35rem .65rem; font-size:.82rem; }
-    table { width:100%; border-collapse:collapse; margin-top:.8rem; font-size:.88rem; }
-    th, td { padding:.65rem; text-align:
