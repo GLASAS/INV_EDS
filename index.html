@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>V1331 Ventas Mostrador Orquídeas</title>
+  <title>Ventas Mostrador Orquídeas</title>
   <style>
     :root { --primary:#0f4c81; --success:#16a34a; --danger:#dc2626; --warning:#d97706; --bg:#f1f5f9; --card:#fff; --border:#cbd5e1; }
     * { box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
@@ -535,7 +535,7 @@
 
         tbody.innerHTML += `
           <tr>
-            <td><strong>${p.ID}</strong> — ${p.Nombre} <span style="color:#64748b;font-size:.8rem;">(${p.Codigo})</span></td>
+            <td><strong>${p.Nombre}</strong></td>
             <td>${detalleMostradoresTexto(p)}</td>
             <td><strong>${cantMost} und</strong></td>
             <td>
@@ -621,4 +621,3 @@
 </script>
 </body>
 </html>
-```[cite: 23, 27]
