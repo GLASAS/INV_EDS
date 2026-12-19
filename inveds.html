@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>V1259Inventario EstacionServicio_DB</title>
+  <title>Inventario EstacionServicio_DB</title>
   <style>
     :root { --primary:#0f4c81; --success:#16a34a; --warning:#d97706; --danger:#dc2626; --bg:#f1f5f9; --card:#fff; --border:#cbd5e1; }
     * { box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
@@ -90,7 +90,11 @@
       <h2>Surtir Mostradores desde Almacén (Sin Duplicar Stock Total)</h2>
       <form id="formSurtir" onsubmit="surtirMostrador(event)">
         <div class="grid">
-          <div><label>Producto</label><select id="sProducto" required onchange="infoSurtir()"></select></div>
+          <div>
+            <label>Buscar y Seleccionar Producto</label>
+            <input type="text" id="buscarSurtir" placeholder="🔍 Escriba nombre, código o barras..." oninput="filtrarSelectSurtir()" style="margin-bottom:.4rem;">
+            <select id="sProducto" required onchange="infoSurtir()"></select>
+          </div>
           <div><label>Stock en Almacén</label><input type="text" id="sStockAlmacen" readonly></div>
           <div><label>Stock Actual en Mostradores</label><input type="text" id="sStockMostrador" readonly></div>
           <div><label>Cantidad a Pasar al Mostrador</label><input type="number" id="sCantidad" min="1" value="1" required></div>
@@ -381,6 +385,9 @@
     guardarLocal();
     renderTodo();
     await enviarSheet({ accion: 'actualizarProducto', producto: p });
+    const inpBusq = document.getElementById('buscarSurtir');
+    if (inpBusq) inpBusq.value = '';
+    filtrarSelectSurtir();
     alert(`Se pasaron ${cant} und a ${destino}.`);
   }
 
@@ -398,10 +405,32 @@
     alert(`Ingresaron ${cant} und a Almacén.`);
   }
 
+  function filtrarSelectSurtir() {
+    const q = (document.getElementById('buscarSurtir')?.value || '').trim().toLowerCase();
+    const sel = document.getElementById('sProducto');
+    const prev = sel.value;
+
+    const filtrados = productos.filter(p =>
+      (p.ID + ' ' + p.Codigo + ' ' + p.CodigoBarras + ' ' + p.Nombre)
+        .toLowerCase()
+        .includes(q)
+    );
+
+    sel.innerHTML = '<option value="">-- Seleccione --</option>' +
+      filtrados.map(p => `<option value="${p.ID}">${p.Nombre}</option>`).join('');
+
+    if (filtrados.some(p => p.ID === prev)) {
+      sel.value = prev;
+    } else {
+      sel.value = '';
+    }
+    infoSurtir();
+  }
+
   function renderSelects() {
+    filtrarSelectSurtir();
     const opts = '<option value="">-- Seleccione --</option>' +
       productos.map(p => `<option value="${p.ID}">${p.ID} - ${p.Codigo} - ${p.Nombre} (Stock: ${p.Stock})</option>`).join('');
-    document.getElementById('sProducto').innerHTML = opts;
     document.getElementById('iProducto').innerHTML = opts;
     infoSurtir();
   }
