@@ -23,6 +23,7 @@
     input[readonly] { background:#f8fafc; font-weight:700; }
     .input-fisico { width:95px !important; padding:.42rem .5rem !important; font-weight:700; text-align:center; }
     .btn { padding:.68rem 1.15rem; border:none; border-radius:6px; font-weight:700; cursor:pointer; font-size:.92rem; display:inline-flex; align-items:center; gap:6px; }
+    .btn:disabled { opacity:.6; cursor:not-allowed; }
     .btn-success { background:var(--success); color:#fff; }
     .btn-primary { background:var(--primary); color:#fff; }
     .btn-warning { background:var(--warning); color:#fff; }
@@ -117,7 +118,7 @@
           </div>
         </div>
         <div style="margin-top:1.2rem;">
-          <button type="submit" class="btn btn-success">🧾 Registrar Venta y Emitir Tiquete</button>
+          <button type="submit" id="btnRegistrarVenta" class="btn btn-success">🧾 Registrar Venta y Emitir Tiquete</button>
         </div>
       </form>
     </div>
@@ -226,11 +227,12 @@
 </div>
 
 <script>
-  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbylW08MNntfXOmwWhrbIesL0-cUbxaYbYIu6yYiMctr8kGKeVFAv9lcqDlQl4l5nh-b/exec';
+  const SHEET_URL = 'https://script.google.com/macros/s/AKfycbzPzGbV6tOrk5QRRQNF2oTlx30UVDp8a1wpGRLQ9gekJZB-BLxt2csFhHyx3Sio9deJ/exec';
   let productos = [];
   let ventas = JSON.parse(localStorage.getItem('eds_ventas_v3')) || [];
   let historialCotejos = JSON.parse(localStorage.getItem('eds_cotejos_most_v1')) || [];
   let conteosFisicos = {};
+  let enviandoVenta = false;
 
   function cambiarTab(tab, btn) {
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
@@ -377,80 +379,107 @@
     document.getElementById('totalVenta').value = `$ ${(Number(p.PrecioVenta) * cant).toLocaleString('es-CO')}`;
   }
 
+  function generarIdTiqueteUnico() {
+    const maxNum = ventas.reduce((max, v) => {
+      const m = String(v.ID || '').match(/(\d+)/);
+      return m ? Math.max(max, Number(m[1])) : max;
+    }, 0);
+    return 'TKT-' + String(maxNum + 1).padStart(4, '0');
+  }
+
   async function procesarVenta(e) {
     e.preventDefault();
+    if (enviandoVenta) return;
+
     const p = getProd();
     const cant = Number(document.getElementById('cantVenta').value);
     const medioPago = document.getElementById('medioPago').value;
     const usuario = document.getElementById('usuarioVenta').value.trim();
 
     if (!p) return alert('Seleccione un producto.');
+    if (!Number.isFinite(cant) || cant < 1) return alert('Ingrese una cantidad válida.');
+
     const dispM = totalMostradores(p);
     if (cant > dispM) {
       return alert(`Solo hay ${dispM} unidades disponibles en mostradores. Pida surtir desde Almacén.`);
     }
 
-    let rest = cant;
-    Object.keys(p.Mostradores || {}).forEach(ub => {
-      if (rest <= 0) return;
-      const act = Number(p.Mostradores[ub] || 0);
-      if (act > 0) {
-        const tomar = Math.min(act, rest);
-        p.Mostradores[ub] = act - tomar;
-        rest -= tomar;
+    enviandoVenta = true;
+    const btn = document.getElementById('btnRegistrarVenta');
+    if (btn) btn.disabled = true;
+
+    try {
+      let rest = cant;
+      Object.keys(p.Mostradores || {}).forEach(ub => {
+        if (rest <= 0) return;
+        const act = Number(p.Mostradores[ub] || 0);
+        if (act > 0) {
+          const tomar = Math.min(act, rest);
+          p.Mostradores[ub] = act - tomar;
+          rest -= tomar;
+        }
+      });
+
+      p.Stock = Number(p.Almacen || 0) + totalMostradores(p);
+      p.Ubicacion = construirUbicacion(p);
+
+      const total = Number(p.PrecioVenta) * cant;
+      const idTiquete = generarIdTiqueteUnico();
+      const requestId = `${idTiquete}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const fecha = new Date().toLocaleString('es-CO');
+
+      const ventaObj = {
+        ID: idTiquete,
+        RequestId: requestId,
+        Fecha: fecha,
+        ProductoID: p.ID,
+        ProductoNombre: p.Nombre,
+        Cantidad: cant,
+        PrecioUnitario: Number(p.PrecioVenta),
+        Total: total,
+        MedioPago: medioPago,
+        Usuario: usuario
+      };
+
+      const yaExiste = ventas.some(v => v.RequestId === requestId || v.ID === idTiquete);
+      if (!yaExiste) {
+        ventas.unshift(ventaObj);
+        localStorage.setItem('eds_prod_v3', JSON.stringify(productos));
+        localStorage.setItem('eds_ventas_v3', JSON.stringify(ventas));
       }
-    });
 
-    p.Stock = Number(p.Almacen || 0) + totalMostradores(p);
-    p.Ubicacion = construirUbicacion(p);
-
-    const total = Number(p.PrecioVenta) * cant;
-    const idTiquete = 'TKT-' + String(ventas.length + 1).padStart(4, '0');
-    const fecha = new Date().toLocaleString('es-CO');
-
-    const ventaObj = {
-      ID: idTiquete,
-      Fecha: fecha,
-      ProductoID: p.ID,
-      ProductoNombre: p.Nombre,
-      Cantidad: cant,
-      PrecioUnitario: Number(p.PrecioVenta),
-      Total: total,
-      MedioPago: medioPago,
-      Usuario: usuario
-    };
-
-    ventas.unshift(ventaObj);
-    localStorage.setItem('eds_prod_v3', JSON.stringify(productos));
-    localStorage.setItem('eds_ventas_v3', JSON.stringify(ventas));
-
-    if (SHEET_URL && !SHEET_URL.includes('TU_WEB_APP_URL')) {
-      document.getElementById('estadoSync').textContent = '⏳ Guardando venta...';
-      try {
-        await fetch(SHEET_URL, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            accion: 'registrarVenta',
-            venta: ventaObj,
-            productoActualizado: p
-          })
-        });
-        document.getElementById('estadoSync').textContent = '✅ Venta enviada a Sheets';
-      } catch (err) {
-        document.getElementById('estadoSync').textContent = '⚠️ Guardado local';
+      if (SHEET_URL && !SHEET_URL.includes('TU_WEB_APP_URL')) {
+        document.getElementById('estadoSync').textContent = '⏳ Guardando venta...';
+        try {
+          await fetch(SHEET_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              accion: 'registrarVenta',
+              requestId,
+              venta: ventaObj,
+              productoActualizado: p
+            })
+          });
+          document.getElementById('estadoSync').textContent = '✅ Venta enviada a Sheets';
+        } catch (err) {
+          document.getElementById('estadoSync').textContent = '⚠️ Guardado local';
+        }
       }
+
+      renderVentas();
+      const busqV = document.getElementById('buscarProductoVenta');
+      if (busqV) busqV.value = '';
+      poblarSelectVenta();
+      renderCotejoMostradores();
+      document.getElementById('buscarBarras').value = '';
+      document.getElementById('cantVenta').value = 1;
+      abrirTicket(ventaObj);
+    } finally {
+      enviandoVenta = false;
+      if (btn) btn.disabled = false;
     }
-
-    renderVentas();
-    const busqV = document.getElementById('buscarProductoVenta');
-    if (busqV) busqV.value = '';
-    poblarSelectVenta();
-    renderCotejoMostradores();
-    document.getElementById('buscarBarras').value = '';
-    document.getElementById('cantVenta').value = 1;
-    abrirTicket(ventaObj);
   }
 
   function abrirTicket(v) {
